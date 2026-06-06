@@ -1,0 +1,66 @@
+name: ${COMPOSE_PROJECT_NAME:-deepcoding}
+
+services:
+  new-api:
+    image: ${NEW_API_IMAGE:-calciumion/new-api:latest}
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      NODE_NAME: ${NODE_NAME:-deepcoding-node-1}
+      SQL_DSN: "${DB_USERNAME}:${DB_PASSWORD}@tcp(mysql:3306)/${DB_DATABASE}?charset=utf8mb4&parseTime=true&loc=Asia%2FShanghai"
+      REDIS_CONN_STRING: "redis://:${REDIS_PASSWORD}@redis:6379/0"
+      SESSION_SECRET: ${SESSION_SECRET}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    volumes:
+      - deepcoding_data:/data
+    networks:
+      - deepcoding
+
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_DATABASE}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      TZ: ${TZ:-Asia/Shanghai}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$${MYSQL_USER} -p$${MYSQL_PASSWORD} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - deepcoding_mysql:/var/lib/mysql
+    networks:
+      - deepcoding
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
+    volumes:
+      - deepcoding_redis:/data
+    networks:
+      - deepcoding
+
+volumes:
+  deepcoding_data:
+    name: ${COMPOSE_PROJECT_NAME:-deepcoding}_data
+  deepcoding_mysql:
+    name: ${COMPOSE_PROJECT_NAME:-deepcoding}_mysql
+  deepcoding_redis:
+    name: ${COMPOSE_PROJECT_NAME:-deepcoding}_redis
+
+networks:
+  deepcoding:
+    name: ${COMPOSE_PROJECT_NAME:-deepcoding}_net

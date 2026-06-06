@@ -15,6 +15,9 @@ web/dist
 .env
 one-api
 new-api
+!ops/new-api/
+!ops/new-api/**
+ops/new-api/.env
 /__debug_bin*
 .DS_Store
 tiktoken_cache
